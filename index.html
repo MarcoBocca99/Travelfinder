@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#102d43">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TravelFinder">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>TravelFinder</title>
+<style>
+:root{--navy:#102d43;--teal:#087f75;--mint:#9be2d2;--bg:#f4f7f8;--ink:#172b3a;--muted:#6b7b86;--card:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+header{background:linear-gradient(145deg,#102d43,#18536a);color:white;padding:calc(18px + env(safe-area-inset-top)) 20px 24px;border-radius:0 0 26px 26px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px}.brand span{color:var(--mint)}h1{font-size:30px;line-height:1.12;margin:24px 0 8px}header p{margin:0;color:#d4e5eb}
+main{max-width:680px;margin:auto;padding:18px 16px}.searchbox,.panel,.trip{background:var(--card);border-radius:18px;box-shadow:0 3px 14px #18394a0c}
+.searchbox{padding:14px;margin-top:-3px;display:flex;gap:10px;align-items:center}input,select{font:inherit;border:0;outline:0;background:transparent;color:var(--ink);min-width:0;width:100%}
+.panel{padding:16px;margin:14px 0}.row{display:flex;justify-content:space-between;align-items:center;gap:12px}.small{font-size:13px;color:var(--muted)}.budget{font-size:24px;color:var(--teal);font-weight:800}input[type=range]{accent-color:var(--teal);margin:10px 0}
+.chips{display:flex;gap:8px;overflow:auto;padding:3px 0 10px}.chip{border:0;border-radius:30px;padding:9px 15px;background:#e8eef0;color:#314652;white-space:nowrap;font-weight:650}.chip.active{background:var(--teal);color:white}
+h2{font-size:21px;margin:22px 2px 12px}.trip{overflow:hidden;margin:13px 0}.art{height:142px;display:flex;align-items:center;justify-content:center;color:white;font-size:58px;background:linear-gradient(130deg,#42a6b6,#1d5976)}.art.city{background:linear-gradient(130deg,#8274b5,#354b83)}.art.exotic{background:linear-gradient(130deg,#4caa79,#176b68)}.art.luxury{background:linear-gradient(130deg,#e59a56,#a94f76)}
+.tripbody{padding:14px}.trip h3{margin:0 0 4px;font-size:19px}.desc{font-size:14px;color:var(--muted);margin:8px 0 13px}.price{font-size:22px;color:var(--teal);font-weight:800}.btn{border:0;border-radius:12px;background:var(--teal);color:#fff;padding:11px 14px;font-weight:700;font-size:14px}.heart{border:0;background:#f1f5f6;border-radius:50%;width:38px;height:38px;font-size:19px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#ffffffed;backdrop-filter:blur(16px);display:flex;justify-content:space-around;padding:11px 8px calc(11px + env(safe-area-inset-bottom));border-top:1px solid #e6ecee}
+nav button{border:0;background:none;color:#71818b;font-size:12px;font-weight:650}nav button.active{color:var(--teal)}nav b{display:block;font-size:20px;margin-bottom:3px}
+.empty{text-align:center;padding:35px 12px;color:var(--muted)}.notice{font-size:12px;color:#6b7b86;line-height:1.45;margin:18px 3px}.hidden{display:none!important}
+dialog{border:0;border-radius:22px;width:calc(100% - 32px);max-width:480px;padding:22px;box-shadow:0 10px 60px #102d4360}dialog::backdrop{background:#071d2b88}dialog h2{margin-top:0}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand">✈️ <span>Travel</span>Finder</div>
+ <h1>Il mondo ti aspetta.</h1>
+ <p>Trova il viaggio perfetto al prezzo giusto.</p>
+</header>
+<main>
+ <div class="searchbox">⌕ <input id="search" placeholder="Dove vuoi andare?" aria-label="Cerca destinazione"></div>
+ <section class="panel">
+  <div class="row"><strong>Budget massimo</strong><span class="budget" id="budgetLabel">1.500 €</span></div>
+  <input id="budget" type="range" min="200" max="3000" step="50" value="1500" style="width:100%">
+  <div class="row small"><span>200 €</span><span>3.000 €</span></div>
+  <div class="row" style="margin-top:15px"><strong>Viaggiatori</strong>
+   <select id="people" style="width:auto"><option>1 persona</option><option selected>2 persone</option><option>3 persone</option><option>4 persone</option><option>5+ persone</option></select>
+  </div>
+ </section>
+ <div class="chips" id="filters">
+  <button class="chip active" data-kind="Tutti">Tutti</button><button class="chip" data-kind="Mare">Mare</button><button class="chip" data-kind="Città">Città</button><button class="chip" data-kind="Esotico">Esotico</button><button class="chip" data-kind="Lusso">Lusso</button>
+ </div>
+ <div class="row"><h2 id="heading">Destinazioni consigliate</h2><span class="small" id="count"></span></div>
+ <div id="results"></div>
+ <p class="notice">I prezzi mostrati sono esempi dimostrativi, non tariffe in tempo reale. Per verificare disponibilità e acquistare voli o hotel, consulta i fornitori prima di prenotare.</p>
+</main>
+<nav>
+ <button class="active" data-tab="discover"><b>⌕</b>Scopri</button>
+ <button data-tab="favorites"><b>♡</b>Preferiti</button>
+</nav>
+<dialog id="details">
+ <div class="row"><span class="small">DETTAGLIO DESTINAZIONE</span><button class="heart" id="close">×</button></div>
+ <div id="detailContent"></div>
+</dialog>
+<script>
+const places=[
+ {name:"Santorini",country:"Grecia",price:590,kind:"Mare",days:"5 giorni",desc:"Mare cristallino e tramonti mozzafiato",symbol:"🌊",cls:""},
+ {name:"Parigi",country:"Francia",price:420,kind:"Città",days:"4 giorni",desc:"Romanticismo, cultura e gastronomia",symbol:"🗼",cls:"city"},
+ {name:"Bali",country:"Indonesia",price:1150,kind:"Esotico",days:"8 giorni",desc:"Spiagge tropicali e natura spettacolare",symbol:"🌴",cls:"exotic"},
+ {name:"Dubai",country:"Emirati Arabi Uniti",price:790,kind:"Lusso",days:"6 giorni",desc:"Grattacieli, deserto e resort",symbol:"☀️",cls:"luxury"}
+];
+let kind="Tutti",tab="discover",selected=null;
+let favorites=new Set(JSON.parse(localStorage.getItem("tf-favorites")||'["Santorini"]'));
+const $=id=>document.getElementById(id);
+function render(){
+ const q=$("search").value.trim().toLowerCase(),max=+$("budget").value;
+ $("budgetLabel").textContent=max.toLocaleString("it-IT")+" €";
+ $("heading").textContent=tab==="favorites"?"I tuoi viaggi salvati":"Destinazioni consigliate";
+ const found=places.filter(p=>(!q||(p.name+" "+p.country).toLowerCase().includes(q))&&p.price<=max&&(kind==="Tutti"||p.kind===kind)&&(tab!=="favorites"||favorites.has(p.name)));
+ $("count").textContent=found.length+" risultati";
+ $("results").innerHTML=found.length?found.map(p=>`<article class="trip">
+ <div class="art ${p.cls}">${p.symbol}</div><div class="tripbody">
+ <div class="row"><div><h3>${p.name}</h3><span class="small">${p.country} · ${p.days}</span></div>
+ <button class="heart" data-fav="${p.name}" aria-label="Salva ${p.name}">${favorites.has(p.name)?"♥":"♡"}</button></div>
+ <p class="desc">${p.desc}</p><div class="row"><div><span class="small">Da</span><div class="price">${p.price.toLocaleString("it-IT")} €</div></div><button class="btn" data-open="${p.name}">Scopri viaggio →</button></div>
+ </div></article>`).join(""):'<div class="empty">🌍<p>Nessun viaggio trovato.</p><span class="small">Prova a cambiare budget o filtri.</span></div>';
+}
+$("search").addEventListener("input",render);$("budget").addEventListener("input",render);
+$("filters").addEventListener("click",e=>{const b=e.target.closest("[data-kind]");if(!b)return;kind=b.dataset.kind;document.querySelectorAll(".chip").forEach(x=>x.classList.toggle("active",x===b));render()});
+$("results").addEventListener("click",e=>{
+ const f=e.target.closest("[data-fav]");if(f){const n=f.dataset.fav;favorites.has(n)?favorites.delete(n):favorites.add(n);localStorage.setItem("tf-favorites",JSON.stringify([...favorites]));render();return}
+ const b=e.target.closest("[data-open]");if(b){selected=places.find(p=>p.name===b.dataset.open);$("detailContent").innerHTML=`<h2>${selected.name}, ${selected.country}</h2><p>${selected.desc}</p><p><b>${selected.days}</b> · ${$("people").value}</p><p class="price">Da ${selected.price} € a persona</p><p class="small">Prezzo dimostrativo: verifica le tariffe reali prima di prenotare.</p><a class="btn" style="display:block;text-align:center;text-decoration:none" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent("offerte viaggio volo hotel "+selected.name)}">Cerca offerte online ↗</a>`;$("details").showModal()}
+});
+$("close").onclick=()=>$("details").close();
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x===b));render()});
+render();
+if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(()=>{});
+</script>
+</body></html>
