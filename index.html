@@ -133,10 +133,15 @@ cards.forEach(async(card,i)=>{
   if(!p)return;
   try{
     
-
 const cityAliases = {
-  "roma": "Rome"
+  "roma": "Rome",
+  "londra": "London",
+  "parigi": "Paris",
+  "barcellona": "Barcelona",
+  "new york": "New York City",
+  "tokyo": "Tokyo"
 };
+
 
 const cityKey = (p.name || "").toLowerCase();
 const cityTerm = cityAliases[cityKey] || p.name;
