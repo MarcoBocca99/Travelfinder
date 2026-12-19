@@ -59,37 +59,186 @@ dialog{border:0;border-radius:22px;width:calc(100% - 32px);max-width:480px;paddi
  <div id="detailContent"></div>
 </dialog>
 <script>
+
 const places=[
  {name:"Santorini",country:"Grecia",price:590,kind:"Mare",days:"5 giorni",desc:"Mare cristallino e tramonti mozzafiato",symbol:"🌊",cls:""},
  {name:"Parigi",country:"Francia",price:420,kind:"Città",days:"4 giorni",desc:"Romanticismo, cultura e gastronomia",symbol:"🗼",cls:"city"},
  {name:"Bali",country:"Indonesia",price:1150,kind:"Esotico",days:"8 giorni",desc:"Spiagge tropicali e natura spettacolare",symbol:"🌴",cls:"exotic"},
  {name:"Dubai",country:"Emirati Arabi Uniti",price:790,kind:"Lusso",days:"6 giorni",desc:"Grattacieli, deserto e resort",symbol:"☀️",cls:"luxury"}
 ];
+
+let livePlaces=[];
+let searchTimer=null;
+let searchController=null;
 let kind="Tutti",tab="discover",selected=null;
+
 let favorites=new Set(JSON.parse(localStorage.getItem("tf-favorites")||'["Santorini"]'));
+
 const $=id=>document.getElementById(id);
+
+function safe(s){
+ return String(s||"").replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+function allPlaces(){
+ return places.map(p=>({...p,_key:"demo:"+p.name}))
+ .concat(livePlaces.map(p=>({...p,_key:"geo:"+p.id,_live:true})));
+}
+
 function render(){
- const q=$("search").value.trim().toLowerCase(),max=+$("budget").value;
+ const q=$("search").value.trim().toLowerCase();
+ const max=+$("budget").value;
+
  $("budgetLabel").textContent=max.toLocaleString("it-IT")+" €";
  $("heading").textContent=tab==="favorites"?"I tuoi viaggi salvati":"Destinazioni consigliate";
- const found=places.filter(p=>(!q||(p.name+" "+p.country).toLowerCase().includes(q))&&p.price<=max&&(kind==="Tutti"||p.kind===kind)&&(tab!=="favorites"||favorites.has(p.name)));
- $("count").textContent=found.length+" risultati";
- $("results").innerHTML=found.length?found.map(p=>`<article class="trip">
- <div class="art ${p.cls}">${p.symbol}</div><div class="tripbody">
- <div class="row"><div><h3>${p.name}</h3><span class="small">${p.country} · ${p.days}</span></div>
- <button class="heart" data-fav="${p.name}" aria-label="Salva ${p.name}">${favorites.has(p.name)?"♥":"♡"}</button></div>
- <p class="desc">${p.desc}</p><div class="row"><div><span class="small">Da</span><div class="price">${p.price.toLocaleString("it-IT")} €</div></div><button class="btn" data-open="${p.name}">Scopri viaggio →</button></div>
- </div></article>`).join(""):'<div class="empty">🌍<p>Nessun viaggio trovato.</p><span class="small">Prova a cambiare budget o filtri.</span></div>';
+
+ const found=places.filter(p=>
+  (!q||(p.name+" "+p.country).toLowerCase().includes(q))&&
+  p.price<=max&&
+  (kind==="Tutti"||p.kind===kind)&&
+  (tab!=="favorites"||favorites.has(p.name))
+ );
+
+ const remote=q.length>=2?livePlaces.filter(p=>
+  tab!=="favorites"||favorites.has(p.name)
+ ):[];
+
+ const items=found.map(p=>({...p,_key:"demo:"+p.name}))
+ .concat(remote.map(p=>({...p,_key:"geo:"+p.id,_live:true})));
+
+ $("count").textContent=items.length+" risultati";
+
+ $("results").innerHTML=items.length?items.map(p=>
+ `<article class="trip">
+ <div class="art ${safe(p.cls)}">${p.symbol||"🧭"}</div>
+ <div class="tripbody">
+ <div class="row">
+ <div><h3>${safe(p.name)}</h3>
+ <span class="small">${safe(p.country)}${p.admin1?" · "+safe(p.admin1):p.days?" · "+safe(p.days):""}</span></div>
+ <button class="heart" data-fav="${safe(p.name)}">${favorites.has(p.name)?"♥":"♡"}</button>
+ </div>
+ <p class="desc">${safe(p.desc)}</p>
+ <div class="row">
+ <div><span class="small">${p._live?"Tariffa non disponibile":"Da"}</span>
+ <div class="price">${p._live?"Da verificare":p.price.toLocaleString("it-IT")+" €"}</div></div>
+ <button class="btn" data-open="${safe(p._key)}">Scopri viaggio →</button>
+ </div></div></article>`
+ ).join(""):'<div class="empty">🌍<p>Nessuna località trovata.</p><span class="small">Prova un altro nome o modifica i filtri.</span></div>';
 }
-$("search").addEventListener("input",render);$("budget").addEventListener("input",render);
-$("filters").addEventListener("click",e=>{const b=e.target.closest("[data-kind]");if(!b)return;kind=b.dataset.kind;document.querySelectorAll(".chip").forEach(x=>x.classList.toggle("active",x===b));render()});
-$("results").addEventListener("click",e=>{
- const f=e.target.closest("[data-fav]");if(f){const n=f.dataset.fav;favorites.has(n)?favorites.delete(n):favorites.add(n);localStorage.setItem("tf-favorites",JSON.stringify([...favorites]));render();return}
- const b=e.target.closest("[data-open]");if(b){selected=places.find(p=>p.name===b.dataset.open);$("detailContent").innerHTML=`<h2>${selected.name}, ${selected.country}</h2><p>${selected.desc}</p><p><b>${selected.days}</b> · ${$("people").value}</p><p class="price">Da ${selected.price} € a persona</p><p class="small">Prezzo dimostrativo: verifica le tariffe reali prima di prenotare.</p><a class="btn" style="display:block;text-align:center;text-decoration:none" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent("offerte viaggio volo hotel "+selected.name)}">Cerca offerte online ↗</a>`;$("details").showModal()}
+
+async function searchWorld(){
+ const q=$("search").value.trim();
+
+ if(searchController)searchController.abort();
+
+ if(q.length<2){
+  livePlaces=[];
+  render();
+  return;
+ }
+
+ searchController=new AbortController();
+ $("count").textContent="Ricerca nel mondo…";
+
+ try{
+  const url="https://geocoding-api.open-meteo.com/v1/search?name="+
+   encodeURIComponent(q)+"&count=30&language=it&format=json";
+
+  const response=await fetch(url,{signal:searchController.signal});
+  if(!response.ok)throw new Error("Servizio non disponibile");
+
+  const data=await response.json();
+
+  livePlaces=(data.results||[]).map(p=>({
+   id:p.id,
+   name:p.name,
+   country:p.country||"",
+   admin1:p.admin1||"",
+   latitude:p.latitude,
+   longitude:p.longitude,
+   kind:"Località",
+   desc:"Località geografica nel catalogo mondiale",
+   symbol:"🧭",
+   cls:""
+  }));
+
+  render();
+
+ }catch(e){
+  if(e.name!=="AbortError"){
+   $("count").textContent="Ricerca non disponibile";
+   $("results").innerHTML='<div class="empty">Non riesco a contattare il catalogo geografico. Riprova tra poco.</div>';
+  }
+ }
+}
+
+$("search").addEventListener("input",()=>{
+ clearTimeout(searchTimer);
+ livePlaces=[];
+ render();
+ searchTimer=setTimeout(searchWorld,500);
 });
+
+$("budget").addEventListener("input",render);
+
+$("filters").addEventListener("click",e=>{
+ const b=e.target.closest("[data-kind]");
+ if(!b)return;
+ kind=b.dataset.kind;
+ document.querySelectorAll(".chip").forEach(x=>x.classList.toggle("active",x===b));
+ render();
+});
+
+$("results").addEventListener("click",e=>{
+ const f=e.target.closest("[data-fav]");
+
+ if(f){
+  const n=f.dataset.fav;
+  favorites.has(n)?favorites.delete(n):favorites.add(n);
+  localStorage.setItem("tf-favorites",JSON.stringify([...favorites]));
+  render();
+  return;
+ }
+
+ const b=e.target.closest("[data-open]");
+ if(!b)return;
+
+ selected=allPlaces().find(p=>p._key===b.dataset.open);
+ if(!selected)return;
+
+ const live=!!selected._live;
+ const country=selected.country+(selected.admin1?", "+selected.admin1:"");
+
+ $("detailContent").innerHTML=
+ `<h2>${safe(selected.name)}, ${safe(country)}</h2>
+ <p>${safe(selected.desc)}</p>
+ ${live?
+ `<p class="small">Località geografica · Coordinate: ${selected.latitude}, ${selected.longitude}</p>`:
+ `<p><b>${safe(selected.days)}</b> · ${$("people").value}</p>`}
+ <p class="price">${live?"Prezzo da verificare":"Da "+selected.price.toLocaleString("it-IT")+" € a persona"}</p>
+ <p class="small">${live?"Prezzi e disponibilità da verificare presso i fornitori.":"Prezzo dimostrativo: verifica le tariffe reali prima di prenotare."}</p>
+ <a class="btn" style="display:block;text-align:center;text-decoration:none" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent("offerte viaggio volo hotel "+selected.name+" "+country)}">Cerca offerte online ↗</a>`;
+
+ $("details").showModal();
+});
+
 $("close").onclick=()=>$("details").close();
-document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x===b));render()});
+
+document.querySelectorAll("nav button").forEach(b=>{
+ b.onclick=()=>{
+  tab=b.dataset.tab;
+  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x===b));
+  render();
+ };
+});
+
 render();
-if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(()=>{});
+
+if("serviceWorker" in navigator && location.protocol.startsWith("http")){
+ navigator.serviceWorker.register("./sw.js").catch(()=>{});
+}
+
 </script>
 </body></html>
