@@ -133,54 +133,44 @@ cards.forEach(async(card,i)=>{
   if(!p)return;
   try{
     
+
 const cityAliases = {
   "roma": "Rome"
 };
 
 const cityKey = (p.name || "").toLowerCase();
 const cityTerm = cityAliases[cityKey] || p.name;
-const country = p.country || "";
 
 const params = new URLSearchParams({
   action: "query",
-  generator: "search",
-  gsrsearch: `"${cityTerm}" ${country} city skyline`,
-  gsrnamespace: "6",
-  gsrlimit: "20",
-  prop: "imageinfo",
-  iiprop: "url",
-  iiurlwidth: "900",
   format: "json",
+  prop: "pageimages",
+  piprop: "thumbnail",
+  pithumbsize: "900",
+  titles: cityTerm,
   origin: "*"
 });
 
-const api = "https://commons.wikimedia.org/w/api.php?" + params;
+const api = "https://en.wikipedia.org/w/api.php?" + params;
 const response = await fetch(api);
 if (!response.ok) return;
 
 const data = await response.json();
 const pages = Object.values(data.query?.pages || {});
+const page = pages.find(x => x.thumbnail?.source);
 
-const cityName = cityTerm.toLowerCase();
+if (page) {
+  const img = document.createElement("img");
+  img.src = page.thumbnail.source;
+  img.alt = "Foto di " + p.name + ", " + p.country;
+  img.style.cssText = "width:100%;height:100%;object-fit:cover;display:block;";
+  const art = card.querySelector(".art");
+  if (art) {
+    art.innerHTML = "";
+    art.appendChild(img);
+  }
+}
 
-const page = pages.find(x => {
-  const title = (x.title || "").toLowerCase();
-  return title.includes(cityName) &&
-    x.imageinfo?.[0]?.thumburl &&
-    !/map|flag|logo|coat of arms|chart|diagram|municipality|province/.test(title);
-});
-
-    if(page){
-      const img=document.createElement("img");
-      img.src=page.imageinfo[0].thumburl;
-      img.alt="Foto di "+p.name+", "+p.country;
-      img.style.cssText="width:100%;height:100%;object-fit:cover;display:block";
-      const art=card.querySelector(".art");
-      if(art){
-        art.innerHTML="";
-        art.appendChild(img);
-      }
-    }
   }catch(e){}
 });
 
