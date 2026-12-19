@@ -225,6 +225,7 @@ if(!checkData.boolean)return null;
       SERVICE wikibase:label {
         bd:serviceParam wikibase:language "it,en".
       }
+      FILTER(!REGEX(LCASE(STR(?cityLabel)), "metropol|agglomerat"))
     }
     ORDER BY DESC(?population)
     LIMIT 50
