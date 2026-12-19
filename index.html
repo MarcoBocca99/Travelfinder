@@ -132,29 +132,44 @@ cards.forEach(async(card,i)=>{
   const p=items[i];
   if(!p)return;
   try{
-    const term=[p.name,p.admin1,p.country,"city"].filter(Boolean).join(" ");
-    const params=new URLSearchParams({
-      action:"query",
-      generator:"search",
-      gsrsearch:term,
-      gsrnamespace:"6",
-      gsrlimit:"10",
-      prop:"imageinfo",
-      iiprop:"url",
-      iiurlwidth:"900",
-      format:"json",
-      origin:"*"
-    });
-    const api="https://commons.wikimedia.org/w/api.php?"+params;
-    const response=await fetch(api);
-    if(!response.ok)return;
-    const data=await response.json();
-    const pages=Object.values(data.query?.pages||{});
-    const page=pages.find(x=>{
-      const title=(x.title||"").toLowerCase();
-      return x.imageinfo?.[0]?.thumburl &&
-        !/map|flag|logo|coat of arms|chart|diagram/.test(title);
-    });
+    
+const cityAliases = {
+  "roma": "Rome"
+};
+
+const cityKey = (p.name || "").toLowerCase();
+const cityTerm = cityAliases[cityKey] || p.name;
+const country = p.country || "";
+
+const params = new URLSearchParams({
+  action: "query",
+  generator: "search",
+  gsrsearch: `"${cityTerm}" ${country} city skyline`,
+  gsrnamespace: "6",
+  gsrlimit: "20",
+  prop: "imageinfo",
+  iiprop: "url",
+  iiurlwidth: "900",
+  format: "json",
+  origin: "*"
+});
+
+const api = "https://commons.wikimedia.org/w/api.php?" + params;
+const response = await fetch(api);
+if (!response.ok) return;
+
+const data = await response.json();
+const pages = Object.values(data.query?.pages || {});
+
+const cityName = cityTerm.toLowerCase();
+
+const page = pages.find(x => {
+  const title = (x.title || "").toLowerCase();
+  return title.includes(cityName) &&
+    x.imageinfo?.[0]?.thumburl &&
+    !/map|flag|logo|coat of arms|chart|diagram|municipality|province/.test(title);
+});
+
     if(page){
       const img=document.createElement("img");
       img.src=page.imageinfo[0].thumburl;
