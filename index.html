@@ -194,28 +194,35 @@ async function findCountryCities(countryName){
   const searchResponse=await fetch(searchUrl);
   const searchData=await searchResponse.json();
 
-  if(!searchData.search||!searchData.search.length)return null;
+  let country=null;
 
-  const country=searchData.search[0];
-  const countryId=country.id;
-const checkQuery=`
-  ASK {
-    wd:${countryId} wdt:P31/wdt:P279* wd:Q6256.
+for(const candidate of searchData.search){
+  const candidateQuery=`
+    ASK {
+      wd:${candidate.id} wdt:P31/wdt:P279* wd:Q6256.
+    }
+  `;
+
+  const candidateUrl="https://query.wikidata.org/sparql?"+
+    new URLSearchParams({query:candidateQuery,format:"json"});
+
+  const candidateResponse=await fetch(candidateUrl,{
+    headers:{Accept:"application/sparql-results+json"}
+  });
+
+  if(!candidateResponse.ok)continue;
+
+  const candidateData=await candidateResponse.json();
+
+  if(candidateData.boolean){
+    country=candidate;
+    break;
   }
-`;
+}
 
-const checkUrl="https://query.wikidata.org/sparql?"+
-  new URLSearchParams({query:checkQuery,format:"json"});
+if(!country)return null;
 
-const checkResponse=await fetch(checkUrl,{
-  headers:{Accept:"application/sparql-results+json"}
-});
-
-if(!checkResponse.ok)return null;
-
-const checkData=await checkResponse.json();
-
-if(!checkData.boolean)return null;
+const countryId=country.id;
   const query=`
     SELECT ?city ?cityLabel ?population ?coord WHERE {
       ?city wdt:P17 wd:${countryId};
