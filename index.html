@@ -181,7 +181,7 @@ if (page) {
 
 }
 
-async function findCountryCities(countryName){
+async function findCountryCities(countryName,countryCode){
   const searchUrl="https://www.wikidata.org/w/api.php?"+
     new URLSearchParams({
       action:"wbsearchentities",
@@ -199,9 +199,9 @@ async function findCountryCities(countryName){
 for(const candidate of searchData.search){
   const candidateQuery=`
     ASK {
-      wd:${candidate.id} wdt:P31/wdt:P279* wd:Q3624078;
-wdt:P297 ?isoCode.
-    }
+  wd:${candidate.id} wdt:P31/wdt:P279* wd:Q3624078;
+  wd:${candidate.id} wdt:P297 "${countryCode}".
+}
   `;
 
   const candidateUrl="https://query.wikidata.org/sparql?"+
@@ -225,8 +225,9 @@ if(!country)return null;
 
 const countryId=country.id;
   const query=`
-    SELECT ?city ?cityLabel ?population ?coord WHERE {
+    SELECT ?city ?cityLabel ?population ?coord ?countryCode WHERE {
       ?city wdt:P17 wd:${countryId};
+      wd:${countryId} wdt:P297 ?countryCode.
             wdt:P31/wdt:P279* wd:Q515;
             wdt:P1082 ?population;
             wdt:P625 ?coord.
@@ -261,6 +262,7 @@ const countryId=country.id;
       id:item.city.value,
       name:item.cityLabel.value,
       country:country.label,
+     countryCode:item.countryCode.value,
       latitude:Number(coords[2]),
       longitude:Number(coords[1]),
       population:Number(item.population.value),
@@ -295,7 +297,10 @@ async function searchWorld(){
 
   const data=await response.json();
 try{
-  const countryCities=await findCountryCities(q);
+  const countryResult=data.results?.find(p=>p.feature_code==="PCLI");
+const countryCities=countryResult
+  ? await findCountryCities(q,countryResult.country_code)
+  : null;
   if(countryCities && countryCities.length){
     livePlaces=countryCities;
     render();
@@ -334,6 +339,7 @@ livePlaces=places.slice(0,1).map(p=>({
   id:p.id,
   name:p.name,
   country:p.country||"",
+ countryCode:p.country_code||"",
   admin1:p.admin1||"",
   latitude:p.latitude,
   longitude:p.longitude,
