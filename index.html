@@ -227,7 +227,7 @@ if(!checkData.boolean)return null;
       }
     }
     ORDER BY DESC(?population)
-    LIMIT 10
+    LIMIT 50
   `;
 
   const queryUrl="https://query.wikidata.org/sparql?"+
@@ -260,7 +260,7 @@ if(!checkData.boolean)return null;
       symbol:"🏙️",
       cls:""
     };
-  }).filter(Boolean);
+  }).filter(Boolean).filter((city,index,all)=>all.findIndex(item=>item.name.toLocaleLowerCase("it")===city.name.toLocaleLowerCase("it"))===index);
 }
 
 async function searchWorld(){
