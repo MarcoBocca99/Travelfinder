@@ -168,18 +168,45 @@ async function searchWorld(){
 
   const data=await response.json();
 
-  livePlaces=(data.results||[]).map(p=>({
-   id:p.id,
-   name:p.name,
-   country:p.country||"",
-   admin1:p.admin1||"",
-   latitude:p.latitude,
-   longitude:p.longitude,
-   kind:"Località",
-   desc:"Località geografica nel catalogo mondiale",
-   symbol:"🧭",
-   cls:""
-  }));
+  
+const places=(data.results||[]).sort((a,b)=>{
+  const query=q.toLocaleLowerCase("it");
+  const nameA=(a.name||"").toLocaleLowerCase("it");
+  const nameB=(b.name||"").toLocaleLowerCase("it");
+
+  const exactA=nameA===query?0:1;
+  const exactB=nameB===query?0:1;
+
+  const priority={
+    PPLC:0,
+    PPLA:1,
+    PPLA2:2,
+    PPLA3:3,
+    PPLA4:4,
+    PPL:5
+  };
+
+  const rankA=priority[a.feature_code]??9;
+  const rankB=priority[b.feature_code]??9;
+
+  return exactA-exactB ||
+    rankA-rankB ||
+    (b.population||0)-(a.population||0);
+});
+
+livePlaces=places.map(p=>({
+  id:p.id,
+  name:p.name,
+  country:p.country||"",
+  admin1:p.admin1||"",
+  latitude:p.latitude,
+  longitude:p.longitude,
+  kind:"Località",
+  desc:"Località geografica nel catalogo mondiale",
+  symbol:"🧭",
+  cls:""
+}));
+
 
   render();
 
