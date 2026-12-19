@@ -212,28 +212,119 @@ $("results").addEventListener("click",e=>{
  const country=selected.country+(selected.admin1?", "+selected.admin1:"");
 
  
-const destinationQuery=selected.name+" "+country;
-const mapQuery=live?selected.latitude+","+selected.longitude:destinationQuery;
+const chosen={...selected};
+const destinationQuery=chosen.name+" "+country;
+const mapQuery=chosen._live?chosen.latitude+","+chosen.longitude:destinationQuery;
 const mapUrl="https://www.google.com/maps?q="+encodeURIComponent(mapQuery);
 const flightsUrl="https://www.google.com/travel/flights?q="+encodeURIComponent("voli per "+destinationQuery);
 const hotelsUrl="https://www.google.com/travel/hotels?q="+encodeURIComponent("hotel a "+destinationQuery);
 
 $("detailContent").innerHTML=
-`<h2>${safe(selected.name)}, ${safe(country)}</h2>
-<p>${safe(selected.desc)}</p>
-${live?
-`<p class="small">Località geografica · Coordinate: ${selected.latitude}, ${selected.longitude}</p>`:
-`<p><b>${safe(selected.days)}</b> · ${$("people").value}</p>`}
-<p class="price">${live?"Prezzo da verificare":"Da "+selected.price.toLocaleString("it-IT")+" € a persona"}</p>
-<p class="small">${live?"Voli, hotel e prezzi da verificare presso i fornitori.":"Prezzo dimostrativo: verifica le tariffe reali prima di prenotare."}</p>
+`<h2>${safe(chosen.name)}, ${safe(country)}</h2>
+<p>${safe(chosen.desc)}</p>
+${chosen._live?
+`<p class="small">Località geografica · Coordinate: ${chosen.latitude}, ${chosen.longitude}</p>`:
+`<p><b>${safe(chosen.days)}</b> · ${$("people").value}</p>`}
+<p class="price">${chosen._live?"Prezzo da verificare":"Da "+chosen.price.toLocaleString("it-IT")+" € a persona"}</p>
+<p class="small">Prezzi e disponibilità da verificare presso i fornitori.</p>
 <h3>📍 Mappa</h3>
-<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-bottom:12px" target="_blank" rel="noopener" href="${mapUrl}">Apri la mappa ↗</a>
+<a class="btn" style="display:block;text-align:center;text-decoration:none" target="_blank" rel="noopener" href="${mapUrl}">Apri la mappa ↗</a>
 <h3>✈️ Organizza il viaggio</h3>
 <a class="btn" style="display:block;text-align:center;text-decoration:none;margin-bottom:10px" target="_blank" rel="noopener" href="${flightsUrl}">Cerca voli ↗</a>
-<a class="btn" style="display:block;text-align:center;text-decoration:none" target="_blank" rel="noopener" href="${hotelsUrl}">Cerca hotel ↗</a>`;
+<a class="btn" style="display:block;text-align:center;text-decoration:none" target="_blank" rel="noopener" href="${hotelsUrl}">Cerca hotel ↗</a>
+<div id="wikiExtra"><p class="small">🌍 Caricamento foto e luoghi d'interesse…</p></div>`;
+
+$("details").showModal();
+
+(async()=>{
+ const info=$("wikiExtra");
+ try{
+  let lat=chosen.latitude;
+  let lon=chosen.longitude;
+
+  if(lat==null||lon==null){
+   const geoUrl="https://geocoding-api.open-meteo.com/v1/search?"+
+    new URLSearchParams({name:chosen.name,count:"1",language:"it",format:"json"});
+   const geoResponse=await fetch(geoUrl);
+   const geoData=await geoResponse.json();
+   if(geoData.results&&geoData.results.length){
+    lat=geoData.results[0].latitude;
+    lon=geoData.results[0].longitude;
+   }
+  }
+
+  let summary=null;
+  try{
+   const summaryUrl="https://it.wikipedia.org/api/rest_v1/page/summary/"+
+    encodeURIComponent(chosen.name.replace(/ /g,"_"));
+   const summaryResponse=await fetch(summaryUrl);
+   if(summaryResponse.ok)summary=await summaryResponse.json();
+  }catch(e){}
+
+  let html="";
+
+  if(summary){
+   if(summary.thumbnail&&summary.thumbnail.source){
+    html+=`<h3>📸 Foto della destinazione</h3>
+    <img src="${safe(summary.thumbnail.source)}" alt="${safe(chosen.name)}"
+    style="width:100%;max-height:230px;object-fit:cover;border-radius:12px">`;
+   }
+   if(summary.extract){
+    html+=`<h3>📖 Scopri la destinazione</h3>
+    <p>${safe(summary.extract)}</p>`;
+   }
+   if(summary.content_urls&&summary.content_urls.desktop){
+    html+=`<p class="small"><a target="_blank" rel="noopener" href="${safe(summary.content_urls.desktop.page)}">Fonte: Wikipedia ↗</a></p>`;
+   }
+  }
+
+  if(lat!=null&&lon!=null){
+   const params=new URLSearchParams({
+    action:"query",
+    generator:"geosearch",
+    ggscoord:lat+"|"+lon,
+    ggsradius:"10000",
+    ggslimit:"12",
+    prop:"coordinates|pageimages|extracts",
+    piprop:"thumbnail",
+    pithumbsize:"500",
+    exintro:"1",
+    explaintext:"1",
+    format:"json",
+    origin:"*"
+   });
+
+   const nearbyResponse=await fetch("https://it.wikipedia.org/w/api.php?"+params);
+   const nearbyData=await nearbyResponse.json();
+   const pages=Object.values(nearbyData.query?.pages||{})
+    .filter(p=>p.title.toLowerCase()!==chosen.name.toLowerCase())
+    .slice(0,6);
+
+   if(pages.length){
+    html+="<h3>⭐ Luoghi d'interesse nelle vicinanze</h3>";
+    html+=pages.map(p=>{
+     const image=p.thumbnail?.source?
+      `<img src="${safe(p.thumbnail.source)}" alt=""
+      style="width:100%;max-height:130px;object-fit:cover;border-radius:10px">`:"";
+     const link="https://it.wikipedia.org/wiki/"+encodeURIComponent(p.title.replace(/ /g,"_"));
+     return `<div style="margin:14px 0;padding:10px;border:1px solid #ddd;border-radius:12px">
+      ${image}<b>${safe(p.title)}</b>
+      <p class="small">${safe(p.extract||"Luogo documentato su Wikipedia.")}</p>
+      <a target="_blank" rel="noopener" href="${link}">Scopri di più ↗</a>
+     </div>`;
+    }).join("");
+   }
+  }
+
+  if(!html)html="<p class='small'>Non sono ancora disponibili foto o informazioni turistiche per questa località.</p>";
+  info.innerHTML=html;
+
+ }catch(e){
+  info.innerHTML="<p class='small'>Non riesco a caricare le informazioni turistiche. Riprova più tardi.</p>";
+ }
+})();
 
 
- $("details").showModal();
 });
 
 $("close").onclick=()=>$("details").close();
