@@ -139,7 +139,12 @@ cards.forEach(async(card,i)=>{
       img.src=page.thumbnail.source;
       img.alt="Foto di "+p.name;
       img.style.cssText="width:100%;height:150px;object-fit:cover;border-radius:12px;margin-bottom:10px";
-      card.prepend(img);
+      const art=card.querySelector(".art");
+if(art){
+  art.innerHTML="";
+  img.style.cssText="width:100%;height:100%;object-fit:cover;display:block";
+  art.appendChild(img);
+}
     }
   }catch(e){}
 });
