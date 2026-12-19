@@ -205,7 +205,7 @@ async function searchWorld(){
   const data=await response.json();
 
   
-const places=(data.results||[]).sort((a,b)=>{
+const places=(data.results||[]).filter(p=>["PPLC","PPLA","PPLA1","PPLA2","PPLA3","PPLA4","PPLA5","PPL","PPLF","PPLG","PPLL","PPLR","PPLS"].includes(p.feature_code)).sort((a,b)=>{
   const query=q.toLocaleLowerCase("it");
   const nameA=(a.name||"").toLocaleLowerCase("it");
   const nameB=(b.name||"").toLocaleLowerCase("it");
