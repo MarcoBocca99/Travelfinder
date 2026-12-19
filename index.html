@@ -181,6 +181,88 @@ if (page) {
 
 }
 
+async function findCountryCities(countryName){
+  const searchUrl="https://www.wikidata.org/w/api.php?"+
+    new URLSearchParams({
+      action:"wbsearchentities",
+      search:countryName,
+      language:"it",
+      format:"json",
+      origin:"*"
+    });
+
+  const searchResponse=await fetch(searchUrl);
+  const searchData=await searchResponse.json();
+
+  if(!searchData.search||!searchData.search.length)return null;
+
+  const country=searchData.search[0];
+  const countryId=country.id;
+const checkQuery=`
+  ASK {
+    wd:${countryId} wdt:P31/wdt:P279* wd:Q6256.
+  }
+`;
+
+const checkUrl="https://query.wikidata.org/sparql?"+
+  new URLSearchParams({query:checkQuery,format:"json"});
+
+const checkResponse=await fetch(checkUrl,{
+  headers:{Accept:"application/sparql-results+json"}
+});
+
+if(!checkResponse.ok)return null;
+
+const checkData=await checkResponse.json();
+
+if(!checkData.boolean)return null;
+  const query=`
+    SELECT ?city ?cityLabel ?population ?coord WHERE {
+      ?city wdt:P17 wd:${countryId};
+            wdt:P31/wdt:P279* wd:Q515;
+            wdt:P1082 ?population;
+            wdt:P625 ?coord.
+      SERVICE wikibase:label {
+        bd:serviceParam wikibase:language "it,en".
+      }
+    }
+    ORDER BY DESC(?population)
+    LIMIT 10
+  `;
+
+  const queryUrl="https://query.wikidata.org/sparql?"+
+    new URLSearchParams({query,format:"json"});
+
+  const response=await fetch(queryUrl,{
+    headers:{Accept:"application/sparql-results+json"}
+  });
+
+  if(!response.ok)throw new Error("Ricerca Stato non disponibile");
+
+  const data=await response.json();
+
+  return data.results.bindings.map(item=>{
+    const coords=item.coord.value.match(
+      /Point\(([-\d.]+) ([-\d.]+)\)/
+    );
+
+    if(!coords)return null;
+
+    return {
+      id:item.city.value,
+      name:item.cityLabel.value,
+      country:country.label,
+      latitude:Number(coords[2]),
+      longitude:Number(coords[1]),
+      population:Number(item.population.value),
+      kind:"Città",
+      desc:"Città principale dello Stato",
+      symbol:"🏙️",
+      cls:""
+    };
+  }).filter(Boolean);
+}
+
 async function searchWorld(){
  const q=$("search").value.trim();
 
@@ -203,7 +285,16 @@ async function searchWorld(){
   if(!response.ok)throw new Error("Servizio non disponibile");
 
   const data=await response.json();
-
+try{
+  const countryCities=await findCountryCities(q);
+  if(countryCities && countryCities.length){
+    livePlaces=countryCities;
+    render();
+    return;
+  }
+}catch(countryError){
+  console.log("Ricerca Stato non disponibile",countryError);
+}
   
 const places=(data.results||[]).filter(p=>["PPLC","PPLA","PPLA1","PPLA2","PPLA3","PPLA4","PPLA5","PPL","PPLF","PPLG","PPLL","PPLR","PPLS"].includes(p.feature_code)).sort((a,b)=>{
   const query=q.toLocaleLowerCase("it");
