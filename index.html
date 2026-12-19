@@ -230,7 +230,7 @@ const places=(data.results||[]).filter(p=>["PPLC","PPLA","PPLA1","PPLA2","PPLA3"
     (b.population||0)-(a.population||0);
 });
 
-livePlaces=places.map(p=>({
+livePlaces=places.slice(0,1).map(p=>({
   id:p.id,
   name:p.name,
   country:p.country||"",
