@@ -211,15 +211,27 @@ $("results").addEventListener("click",e=>{
  const live=!!selected._live;
  const country=selected.country+(selected.admin1?", "+selected.admin1:"");
 
- $("detailContent").innerHTML=
- `<h2>${safe(selected.name)}, ${safe(country)}</h2>
- <p>${safe(selected.desc)}</p>
- ${live?
- `<p class="small">Località geografica · Coordinate: ${selected.latitude}, ${selected.longitude}</p>`:
- `<p><b>${safe(selected.days)}</b> · ${$("people").value}</p>`}
- <p class="price">${live?"Prezzo da verificare":"Da "+selected.price.toLocaleString("it-IT")+" € a persona"}</p>
- <p class="small">${live?"Prezzi e disponibilità da verificare presso i fornitori.":"Prezzo dimostrativo: verifica le tariffe reali prima di prenotare."}</p>
- <a class="btn" style="display:block;text-align:center;text-decoration:none" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent("offerte viaggio volo hotel "+selected.name+" "+country)}">Cerca offerte online ↗</a>`;
+ 
+const destinationQuery=selected.name+" "+country;
+const mapQuery=live?selected.latitude+","+selected.longitude:destinationQuery;
+const mapUrl="https://www.google.com/maps?q="+encodeURIComponent(mapQuery);
+const flightsUrl="https://www.google.com/travel/flights?q="+encodeURIComponent("voli per "+destinationQuery);
+const hotelsUrl="https://www.google.com/travel/hotels?q="+encodeURIComponent("hotel a "+destinationQuery);
+
+$("detailContent").innerHTML=
+`<h2>${safe(selected.name)}, ${safe(country)}</h2>
+<p>${safe(selected.desc)}</p>
+${live?
+`<p class="small">Località geografica · Coordinate: ${selected.latitude}, ${selected.longitude}</p>`:
+`<p><b>${safe(selected.days)}</b> · ${$("people").value}</p>`}
+<p class="price">${live?"Prezzo da verificare":"Da "+selected.price.toLocaleString("it-IT")+" € a persona"}</p>
+<p class="small">${live?"Voli, hotel e prezzi da verificare presso i fornitori.":"Prezzo dimostrativo: verifica le tariffe reali prima di prenotare."}</p>
+<h3>📍 Mappa</h3>
+<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-bottom:12px" target="_blank" rel="noopener" href="${mapUrl}">Apri la mappa ↗</a>
+<h3>✈️ Organizza il viaggio</h3>
+<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-bottom:10px" target="_blank" rel="noopener" href="${flightsUrl}">Cerca voli ↗</a>
+<a class="btn" style="display:block;text-align:center;text-decoration:none" target="_blank" rel="noopener" href="${hotelsUrl}">Cerca hotel ↗</a>`;
+
 
  $("details").showModal();
 });
