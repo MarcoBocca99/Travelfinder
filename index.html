@@ -204,7 +204,8 @@ async function findCountryCities(countryName, countryCode){
     .filter(item=>
       item &&
       item.name &&
-      Number.isFinite(Number(item.latitude)) &&
+     ["PPLC","PPLA","PPLA1","PPLA2","PPLA3","PPLA4","PPLA5","PPL"].includes(item.featureCode) &&
+       Number.isFinite(Number(item.latitude)) &&
       Number.isFinite(Number(item.longitude))
     )
     .map(item=>({
@@ -216,7 +217,7 @@ async function findCountryCities(countryName, countryCode){
       longitude:Number(item.longitude),
       population:Number(item.population)||0,
       kind:"Città",
-      desc:"Città principale del Paese",
+      desc:item.featureCode==="PPLC"?"Capitale":"Città",
       symbol:"🏙️",
       cls:""
     }));
