@@ -204,7 +204,7 @@ async function findCountryCities(countryName, countryCode){
     .filter(item=>
       item &&
       item.name &&
-     ["PPLC","PPLA","PPLA1","PPLA2","PPLA3","PPLA4","PPLA5","PPL"].includes(item.featureCode) &&
+     ["PPLC","PPLA","PPLA1","PPLA2","PPLA3","PPLA4","PPLA5"].includes(item.featureCode) &&
        Number.isFinite(Number(item.latitude)) &&
       Number.isFinite(Number(item.longitude))
     )
