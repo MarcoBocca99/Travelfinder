@@ -181,98 +181,57 @@ if (page) {
 
 }
 
-async function findCountryCities(countryName,countryCode){
-  const searchUrl="https://www.wikidata.org/w/api.php?"+
-    new URLSearchParams({
-      action:"wbsearchentities",
-      search:countryName,
-      language:"it",
-      format:"json",
-      origin:"*"
-    });
 
-  const searchResponse=await fetch(searchUrl);
-  const searchData=await searchResponse.json();
+async function findCountryCities(countryName, countryCode){
+  const code=String(countryCode||"").trim().toUpperCase();
 
-  let country=null;
+  if(!/^[A-Z]{2}$/.test(code))return null;
 
-for(const candidate of searchData.search){
-  const candidateQuery=`
-    ASK {
-  wd:${candidate.id} wdt:P31/wdt:P279* wd:Q3624078;
-  wd:${candidate.id} wdt:P297 "${countryCode}".
-}
-  `;
+  const url="https://countries.dev/cities?country="+
+    encodeURIComponent(code)+"&limit=100";
 
-  const candidateUrl="https://query.wikidata.org/sparql?"+
-    new URLSearchParams({query:candidateQuery,format:"json"});
+  const response=await fetch(url);
 
-  const candidateResponse=await fetch(candidateUrl,{
-    headers:{Accept:"application/sparql-results+json"}
-  });
-
-  if(!candidateResponse.ok)continue;
-
-  const candidateData=await candidateResponse.json();
-
-  if(candidateData.boolean){
-    country=candidate;
-    break;
+  if(!response.ok){
+    throw new Error("Ricerca città non disponibile");
   }
-}
-
-if(!country)return null;
-
-const countryId=country.id;
-  const query=`
-    SELECT ?city ?cityLabel ?population ?coord ?countryCode WHERE {
-      ?city wdt:P17 wd:${countryId};
-      wd:${countryId} wdt:P297 ?countryCode.
-            wdt:P31/wdt:P279* wd:Q515;
-            wdt:P1082 ?population;
-            wdt:P625 ?coord.
-      SERVICE wikibase:label {
-        bd:serviceParam wikibase:language "it,en".
-      }
-      FILTER(!REGEX(LCASE(STR(?cityLabel)), "metropol|agglomerat"))
-    }
-    ORDER BY DESC(?population)
-    LIMIT 50
-  `;
-
-  const queryUrl="https://query.wikidata.org/sparql?"+
-    new URLSearchParams({query,format:"json"});
-
-  const response=await fetch(queryUrl,{
-    headers:{Accept:"application/sparql-results+json"}
-  });
-
-  if(!response.ok)throw new Error("Ricerca Stato non disponibile");
 
   const data=await response.json();
 
-  return data.results.bindings.map(item=>{
-    const coords=item.coord.value.match(
-      /Point\(([-\d.]+) ([-\d.]+)\)/
-    );
+  if(!Array.isArray(data))return null;
 
-    if(!coords)return null;
-
-    return {
-      id:item.city.value,
-      name:item.cityLabel.value,
-      country:country.label,
-     countryCode:item.countryCode.value,
-      latitude:Number(coords[2]),
-      longitude:Number(coords[1]),
-      population:Number(item.population.value),
+  const cities=data
+    .filter(item=>
+      item &&
+      item.name &&
+      Number.isFinite(Number(item.latitude)) &&
+      Number.isFinite(Number(item.longitude))
+    )
+    .map(item=>({
+      id:String(item.geonameId),
+      name:item.name,
+      country:countryName,
+      countryCode:item.countryCode||code,
+      latitude:Number(item.latitude),
+      longitude:Number(item.longitude),
+      population:Number(item.population)||0,
       kind:"Città",
-      desc:"Città principale dello Stato",
+      desc:"Città principale del Paese",
       symbol:"🏙️",
       cls:""
-    };
-  }).filter(Boolean).filter((city,index,all)=>all.findIndex(item=>item.name.toLocaleLowerCase("it")===city.name.toLocaleLowerCase("it"))===index);
+    }));
+
+  const seen=new Set();
+
+  return cities.filter(city=>{
+    const key=city.name.toLocaleLowerCase("it");
+    if(seen.has(key))return false;
+    seen.add(key);
+    return true;
+  });
 }
+
+  
 
 async function searchWorld(){
  const q=$("search").value.trim();
